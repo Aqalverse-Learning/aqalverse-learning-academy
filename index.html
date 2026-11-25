@@ -6164,61 +6164,161 @@ if (tab === "adminNotifications" && currentProfile?.role === "admin") {
   }
 
   function parseMcqPdfText(rawText) {
-    const text = normalizePdfText(rawText);
-    const answerStart = text.search(/Answer\s*key/i);
-    const questionText = answerStart >= 0 ? text.slice(0, answerStart) : text;
-    const answerText = answerStart >= 0 ? text.slice(answerStart) : "";
-    const answers = {};
-    const answerRegex = /\b(\d{1,4})\s*([A-D])\b/g;
-    let am;
-    while ((am = answerRegex.exec(answerText)) !== null) answers[Number(am[1])] = am[2];
-
-    const starts = [];
-    const qStartRegex = /(?:^|\s)(\d{1,4})\.\s+/g;
-    let qm;
-    while ((qm = qStartRegex.exec(questionText)) !== null) {
-      const num = Number(qm[1]);
-      if (num > 0 && num < 10000) starts.push({ number: num, start: qm.index + (qm[0].length - qm[0].trimStart().length) });
-    }
+    // Keep line breaks where possible, but normalize PDF whitespace for parsing.
+    const text = String(rawText || "")
+      .replace(/\u00a0/g, " ")
+      .replace(/[ \t]+/g, " ")
+      .replace(/\r/g, "\n")
+      .replace(/\n+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
 
     const parsed = [];
-    for (let i = 0; i < starts.length; i++) {
-      const start = starts[i].start;
-      const end = i + 1 < starts.length ? starts[i + 1].start : questionText.length;
-      let segment = questionText.slice(start, end).trim();
-      segment = segment.replace(/^\d{1,4}\.\s*/, "");
-      const aPos = segment.search(/\bA\.\s*/);
-      if (aPos < 1) continue;
-      const qText = segment.slice(0, aPos).trim();
-      const optsText = segment.slice(aPos);
-      const optionMatches = [];
-      const optionRegex = /\b([A-D])\.\s*/g;
-      let om;
-      while ((om = optionRegex.exec(optsText)) !== null) optionMatches.push({ key: om[1], start: om.index, valueStart: optionRegex.lastIndex });
-      if (optionMatches.length < 4 || !qText) continue;
-      const options = {};
-      for (let j = 0; j < optionMatches.length; j++) {
-        const cur = optionMatches[j];
-        if (!["A","B","C","D"].includes(cur.key) || options[cur.key]) continue;
-        const next = optionMatches[j + 1];
-        options[cur.key] = optsText.slice(cur.valueStart, next ? next.start : optsText.length).trim();
+    const answerMaps = new Map();
+
+    // Supports answer-key headings such as:
+    // "Answer Key — Topic 1", followed by "1.A 2.C 3.D".
+    const answerHeading = /answer\s*key\s*(?:[-–—:]\s*)?topic\s*(\d+)/ig;
+    const answerHeadings = [];
+    let ah;
+    while ((ah = answerHeading.exec(text)) !== null) {
+      answerHeadings.push({ topic: Number(ah[1]), start: ah.index, bodyStart: answerHeading.lastIndex });
+    }
+
+    for (let i = 0; i < answerHeadings.length; i++) {
+      const h = answerHeadings[i];
+      const end = i + 1 < answerHeadings.length ? answerHeadings[i + 1].start : text.length;
+      const body = text.slice(h.bodyStart, end);
+      const map = new Map();
+      const answerRegex = /\b(\d{1,4})\s*[\.\):\-]?\s*([A-D])\b/gi;
+      let am;
+      while ((am = answerRegex.exec(body)) !== null) {
+        map.set(Number(am[1]), am[2].toUpperCase());
       }
-      if (["A","B","C","D"].every(k => options[k]) && answers[starts[i].number]) {
-        parsed.push({
-          source_number: starts[i].number,
-          question_text: qText,
-          option_a: options.A,
-          option_b: options.B,
-          option_c: options.C,
-          option_d: options.D,
-          correct_option: answers[starts[i].number],
-          explanation: null,
-          difficulty: "medium",
-          language: "english"
+      answerMaps.set(h.topic, map);
+    }
+
+    // Newer topic-based PDF format: "Topic 1 - Q1." with A) ... D) ...
+    const topicQuestionRegex = /topic\s*(\d+)\s*[-–—:]?\s*q\s*(\d+)\s*[.)\-:]\s*/ig;
+    const topicStarts = [];
+    let qm;
+    while ((qm = topicQuestionRegex.exec(text)) !== null) {
+      topicStarts.push({
+        topic: Number(qm[1]),
+        number: Number(qm[2]),
+        start: qm.index,
+        bodyStart: topicQuestionRegex.lastIndex
+      });
+    }
+
+    function extractOptions(segment) {
+      const optionRegex = /(?:^|\s)([A-D])\s*[.)]\s*/g;
+      const markers = [];
+      let om;
+      while ((om = optionRegex.exec(segment)) !== null) {
+        markers.push({
+          key: om[1].toUpperCase(),
+          start: om.index + (om[0].length - om[0].trimStart().length),
+          valueStart: optionRegex.lastIndex
         });
       }
+      const options = {};
+      for (let i = 0; i < markers.length; i++) {
+        const marker = markers[i];
+        if (options[marker.key]) continue;
+        const next = markers.slice(i + 1).find(x => x.key !== marker.key);
+        options[marker.key] = segment.slice(marker.valueStart, next ? next.start : segment.length).trim();
+      }
+      return options;
     }
-    return { questions: parsed, foundQuestionNumbers: starts.length, answerCount: Object.keys(answers).length };
+
+    if (topicStarts.length) {
+      for (let i = 0; i < topicStarts.length; i++) {
+        const q = topicStarts[i];
+        let end = i + 1 < topicStarts.length ? topicStarts[i + 1].start : text.length;
+        const answerHeadingAfter = text.slice(q.bodyStart, end).search(/answer\s*key\s*[-–—:]?\s*topic\s*\d+/i);
+        if (answerHeadingAfter >= 0) end = q.bodyStart + answerHeadingAfter;
+
+        let segment = text.slice(q.bodyStart, end).trim();
+        const options = extractOptions(segment);
+        const firstOption = segment.search(/(?:^|\s)[A-D]\s*[.)]\s*/);
+        if (firstOption < 1) continue;
+
+        // Strip any repeated topic/question heading text before the first option.
+        const question = segment.slice(0, firstOption).trim();
+        const answer = answerMaps.get(q.topic)?.get(q.number);
+        if (
+          question &&
+          ["A", "B", "C", "D"].every(k => options[k]) &&
+          answer
+        ) {
+          parsed.push({
+            source_number: q.number,
+            source_topic: q.topic,
+            question_text: question,
+            option_a: options.A,
+            option_b: options.B,
+            option_c: options.C,
+            option_d: options.D,
+            correct_option: answer,
+            explanation: null,
+            difficulty: "medium",
+            language: "english"
+          });
+        }
+      }
+    }
+
+    // Backward-compatible fallback for conventional "1. Question / A. / Answer key" PDFs.
+    if (!parsed.length) {
+      const answerStart = text.search(/answer\s*key/i);
+      const questionText = answerStart >= 0 ? text.slice(0, answerStart) : text;
+      const answerText = answerStart >= 0 ? text.slice(answerStart) : "";
+      const answers = {};
+      const answerRegex = /\b(\d{1,4})\s*[\.\):\-]?\s*([A-D])\b/gi;
+      let am;
+      while ((am = answerRegex.exec(answerText)) !== null) answers[Number(am[1])] = am[2].toUpperCase();
+
+      const starts = [];
+      const qStartRegex = /(?:^|\s)(\d{1,4})\s*[.)]\s+/g;
+      let qm;
+      while ((qm = qStartRegex.exec(questionText)) !== null) {
+        starts.push({
+          number: Number(qm[1]),
+          start: qm.index + (qm[0].length - qm[0].trimStart().length)
+        });
+      }
+
+      for (let i = 0; i < starts.length; i++) {
+        const end = i + 1 < starts.length ? starts[i + 1].start : questionText.length;
+        const segment = questionText.slice(starts[i].start, end).replace(/^\d{1,4}\s*[.)]\s*/, "").trim();
+        const firstOption = segment.search(/(?:^|\s)A\s*[.)]\s*/);
+        if (firstOption < 1) continue;
+        const question = segment.slice(0, firstOption).trim();
+        const options = extractOptions(segment.slice(firstOption));
+        if (question && answers[starts[i].number] &&
+            ["A", "B", "C", "D"].every(k => options[k])) {
+          parsed.push({
+            source_number: starts[i].number,
+            question_text: question,
+            option_a: options.A,
+            option_b: options.B,
+            option_c: options.C,
+            option_d: options.D,
+            correct_option: answers[starts[i].number],
+            explanation: null,
+            difficulty: "medium",
+            language: "english"
+          });
+        }
+      }
+    }
+
+    return {
+      questions: parsed,
+      foundQuestionNumbers: topicStarts.length || (text.match(/(?:^|\s)\d{1,4}\s*[.)]\s+/g) || []).length,
+      answerCount: Array.from(answerMaps.values()).reduce((n, m) => n + m.size, 0)
+    };
   }
 
   async function extractPdfText(file) {
