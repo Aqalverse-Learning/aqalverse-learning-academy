@@ -6,29 +6,41 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Aqalverse Admin Dashboard</title>
 
+<!-- Supabase -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<!-- PDF.js -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+<!-- English OCR -->
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 
 <style>
 *{box-sizing:border-box}
+
 body{
   margin:0;
   font-family:Arial,sans-serif;
   background:#f3f6fb;
   color:#203047;
 }
+
 header{
   background:#173b6c;
   color:white;
   padding:20px;
   text-align:center;
 }
+
 header h1{margin:0;font-size:24px}
 header p{margin:7px 0 0;color:#dce8f8}
+
 .container{
   max-width:850px;
   margin:25px auto;
   padding:15px;
 }
+
 .card{
   background:white;
   padding:22px;
@@ -36,13 +48,16 @@ header p{margin:7px 0 0;color:#dce8f8}
   margin-bottom:18px;
   box-shadow:0 3px 14px rgba(0,0,0,.06);
 }
+
 h2{color:#173b6c;margin-top:0}
+
 label{
   display:block;
   font-weight:bold;
   margin:15px 0 7px;
 }
-input,select{
+
+input,select,textarea{
   width:100%;
   padding:12px;
   border:1px solid #ccd5e2;
@@ -50,6 +65,12 @@ input,select{
   font-size:15px;
   background:white;
 }
+
+textarea{
+  resize:vertical;
+  line-height:1.6;
+}
+
 button{
   border:0;
   border-radius:7px;
@@ -61,20 +82,35 @@ button{
   cursor:pointer;
   margin-top:15px;
 }
-button:disabled{opacity:.6;cursor:not-allowed}
+
+button:disabled{
+  opacity:.6;
+  cursor:not-allowed;
+}
+
 .secondary{background:#173b6c}
 .logout{background:#b83232}
+
 .status{
   padding:12px;
   border-radius:7px;
   margin-top:15px;
   background:#edf3fa;
   overflow-wrap:anywhere;
+  line-height:1.6;
 }
+
 .success{background:#e4f7ec;color:#17653c}
 .error{background:#fdeaea;color:#9d2424}
-.info{color:#596b80;font-size:13px;line-height:1.6}
+
+.info{
+  color:#596b80;
+  font-size:13px;
+  line-height:1.6;
+}
+
 .hidden{display:none}
+
 .status-row{
   display:flex;
   justify-content:space-between;
@@ -82,9 +118,41 @@ button:disabled{opacity:.6;cursor:not-allowed}
   padding:10px 0;
   border-bottom:1px solid #e7edf4;
 }
+
 .status-row:last-child{border:0}
-a{color:#1768ad;overflow-wrap:anywhere}
-footer{text-align:center;color:#758398;padding:20px;font-size:13px}
+
+a{
+  color:#1768ad;
+  overflow-wrap:anywhere;
+}
+
+footer{
+  text-align:center;
+  color:#758398;
+  padding:20px;
+  font-size:13px;
+}
+
+.progress-bar{
+  width:100%;
+  height:12px;
+  background:#e5ebf3;
+  border-radius:20px;
+  overflow:hidden;
+  margin-top:12px;
+}
+
+.progress-fill{
+  width:0%;
+  height:100%;
+  background:#20a46b;
+  transition:width .2s;
+}
+
+@media(max-width:600px){
+  .container{padding:10px}
+  .card{padding:16px}
+}
 </style>
 </head>
 
@@ -97,8 +165,10 @@ footer{text-align:center;color:#758398;padding:20px;font-size:13px}
 
 <div class="container">
 
-  <!-- LOGIN -->
+  <!-- ADMIN LOGIN -->
+
   <section class="card" id="loginCard">
+
     <h2>Admin Login</h2>
 
     <label>Email</label>
@@ -108,15 +178,23 @@ footer{text-align:center;color:#758398;padding:20px;font-size:13px}
     <input type="password" id="password" placeholder="Password">
 
     <button id="loginBtn" onclick="login()">Login</button>
+
     <div id="loginMessage" class="status hidden"></div>
+
   </section>
 
   <!-- DASHBOARD -->
+
   <section id="dashboard" class="hidden">
 
+    <!-- EXISTING CONTENT UPLOAD -->
+
     <div class="card">
+
       <h2>Content Upload</h2>
+
       <p><strong>Course:</strong> Grade 9 — KPK Board — Biology</p>
+
       <p class="info">
         Select a chapter and topic. Upload the video or PDF notes
         for that topic. Files will be saved in your existing Supabase
@@ -124,11 +202,13 @@ footer{text-align:center;color:#758398;padding:20px;font-size:13px}
       </p>
 
       <label>Chapter</label>
+
       <select id="chapterSelect">
         <option value="">Loading chapters...</option>
       </select>
 
       <label>Topic</label>
+
       <select id="lessonSelect" disabled>
         <option value="">Select chapter first</option>
       </select>
@@ -136,17 +216,21 @@ footer{text-align:center;color:#758398;padding:20px;font-size:13px}
       <div id="topicStatus" class="status">
         Select a topic to see its current content status.
       </div>
+
     </div>
 
+    <!-- VIDEO UPLOAD -->
+
     <div class="card">
+
       <h2>Upload Video</h2>
 
       <label>Select Video File</label>
+
       <input type="file" id="videoFile" accept="video/*">
 
       <p class="info">
         Existing lesson-resources bucket limit: 50 MB per file.
-        Larger videos will need a storage limit change.
       </p>
 
       <button id="videoBtn" onclick="uploadFile('video')">
@@ -154,12 +238,17 @@ footer{text-align:center;color:#758398;padding:20px;font-size:13px}
       </button>
 
       <div id="videoMessage" class="status hidden"></div>
+
     </div>
 
+    <!-- PDF NOTES UPLOAD -->
+
     <div class="card">
+
       <h2>Upload PDF Notes</h2>
 
       <label>Select PDF File</label>
+
       <input type="file" id="pdfFile" accept=".pdf,application/pdf">
 
       <button id="pdfBtn" onclick="uploadFile('notes')">
@@ -167,20 +256,90 @@ footer{text-align:center;color:#758398;padding:20px;font-size:13px}
       </button>
 
       <div id="pdfMessage" class="status hidden"></div>
+
     </div>
 
+    <!-- NEW PDF OCR SYSTEM -->
+
     <div class="card">
+
+      <h2>Textbook PDF — English OCR</h2>
+
+      <p class="info">
+        Upload an English textbook PDF. The system first extracts
+        normal PDF text. If a page is scanned, English OCR will
+        attempt to read the page.
+      </p>
+
+      <p class="info">
+        This first version supports up to 100 pages and 50 MB per PDF.
+        Processing happens in your browser.
+      </p>
+
+      <label>Select Textbook PDF</label>
+
+      <input
+        type="file"
+        id="ocrFile"
+        accept=".pdf,application/pdf"
+      >
+
+      <button id="ocrBtn" onclick="extractBookPDF()">
+        Extract PDF Text (OCR)
+      </button>
+
+      <div id="ocrMessage" class="status hidden"></div>
+
+      <div class="progress-bar">
+        <div id="ocrProgress" class="progress-fill"></div>
+      </div>
+
+      <label>Extraction Results</label>
+
+      <textarea
+        id="ocrResult"
+        rows="16"
+        placeholder="Extracted textbook text will appear here..."
+        readonly
+      ></textarea>
+
+      <div id="reviewStatus" class="status hidden"></div>
+
+      <button
+        class="secondary"
+        id="downloadOcrBtn"
+        onclick="downloadExtractedText()"
+        disabled
+      >
+        Download Extracted Text
+      </button>
+
+    </div>
+
+    <!-- SELECTED TOPIC CONTENT -->
+
+    <div class="card">
+
       <h2>Selected Topic Content</h2>
+
       <div id="contentStatus">
         Select a topic to view its content.
       </div>
+
       <button class="secondary" onclick="loadTopicStatus()">
         Refresh Status
       </button>
+
     </div>
 
+    <!-- LOGOUT -->
+
     <div class="card">
-      <button class="logout" onclick="logout()">Logout</button>
+
+      <button class="logout" onclick="logout()">
+        Logout
+      </button>
+
     </div>
 
   </section>
@@ -192,45 +351,93 @@ footer{text-align:center;color:#758398;padding:20px;font-size:13px}
 </footer>
 
 <script>
-const SUPABASE_URL = "https://lmfkrykuxspddjfcwpuf.supabase.co";
 
-const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxtZmtyeWt1eHNwZGRqZmN3cHVmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk5ODk5ODQsImV4cCI6MjEwNTU2NTk4NH0.DBtcIbljjTzEGKJqwaUU6svThuPWGipTWmb7288e9Xs";
+// ==========================================
+// SUPABASE CONFIGURATION
+// ==========================================
+
+const SUPABASE_URL =
+"https://lmfkrykuxspddjfcwpuf.supabase.co";
+
+const SUPABASE_ANON_KEY =
+"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJsbWZreWt1eHNwZGRqZmN3cHVmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk5ODk5ODQsImV4cCI6MjEwNTU2NTk4NH0.DBtcIbljjTzEGKJqwaUU6svThuPWGipTWmb7288e9Xs";
 
 const db = window.supabase.createClient(
   SUPABASE_URL,
   SUPABASE_ANON_KEY
 );
 
-// Grade 9 KPK Biology course ID
+// ==========================================
+// SETTINGS
+// ==========================================
+
 const COURSE_ID = 1;
 
-// Existing storage bucket
 const BUCKET = "lesson-resources";
+
+const MAX_FILE_SIZE = 50 * 1024 * 1024;
+
+const MAX_PDF_PAGES = 100;
 
 let currentLesson = null;
 let currentChapters = [];
 
-function showMessage(id, message, type="") {
+let extractedBookText = "";
+let reviewPages = [];
+
+// PDF.js worker
+
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+"https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+// ==========================================
+// MESSAGE FUNCTION
+// ==========================================
+
+function showMessage(id,message,type=""){
+
   const box = document.getElementById(id);
+
   box.textContent = message;
+
   box.className = "status " + type;
+
   box.classList.remove("hidden");
+
 }
 
-function safeFileName(name) {
+// ==========================================
+// FILE NAME
+// ==========================================
+
+function safeFileName(name){
+
   return name
     .normalize("NFKD")
-    .replace(/[^a-zA-Z0-9._-]/g, "_")
-    .replace(/_+/g, "_");
+    .replace(/[^a-zA-Z0-9._-]/g,"_")
+    .replace(/_+/g,"_");
+
 }
 
-async function verifyAdmin() {
-  const {data:{session}} = await db.auth.getSession();
+// ==========================================
+// ADMIN VERIFICATION
+// ==========================================
 
-  if (!session) {
-    document.getElementById("loginCard").classList.remove("hidden");
-    document.getElementById("dashboard").classList.add("hidden");
+async function verifyAdmin(){
+
+  const {data:{session}} =
+    await db.auth.getSession();
+
+  if(!session){
+
+    document.getElementById("loginCard")
+      .classList.remove("hidden");
+
+    document.getElementById("dashboard")
+      .classList.add("hidden");
+
     return false;
+
   }
 
   const {data:profile,error} = await db
@@ -239,29 +446,63 @@ async function verifyAdmin() {
     .eq("id",session.user.id)
     .single();
 
-  if (error || !profile || profile.role !== "admin") {
+  if(error || !profile || profile.role !== "admin"){
+
     await db.auth.signOut();
-    document.getElementById("loginCard").classList.remove("hidden");
-    document.getElementById("dashboard").classList.add("hidden");
-    showMessage("loginMessage","Admin account required.","error");
+
+    document.getElementById("loginCard")
+      .classList.remove("hidden");
+
+    document.getElementById("dashboard")
+      .classList.add("hidden");
+
+    showMessage(
+      "loginMessage",
+      "Admin account required.",
+      "error"
+    );
+
     return false;
+
   }
 
-  document.getElementById("loginCard").classList.add("hidden");
-  document.getElementById("dashboard").classList.remove("hidden");
+  document.getElementById("loginCard")
+    .classList.add("hidden");
+
+  document.getElementById("dashboard")
+    .classList.remove("hidden");
 
   await loadChapters();
+
   return true;
+
 }
 
-async function login() {
-  const email = document.getElementById("email").value.trim();
-  const password = document.getElementById("password").value;
-  const btn = document.getElementById("loginBtn");
+// ==========================================
+// LOGIN
+// ==========================================
 
-  if (!email || !password) {
-    showMessage("loginMessage","Please enter email and password.","error");
+async function login(){
+
+  const email =
+    document.getElementById("email").value.trim();
+
+  const password =
+    document.getElementById("password").value;
+
+  const btn =
+    document.getElementById("loginBtn");
+
+  if(!email || !password){
+
+    showMessage(
+      "loginMessage",
+      "Please enter email and password.",
+      "error"
+    );
+
     return;
+
   }
 
   btn.disabled = true;
@@ -272,36 +513,69 @@ async function login() {
     password
   });
 
-  if (error) {
-    showMessage("loginMessage",error.message,"error");
+  if(error){
+
+    showMessage(
+      "loginMessage",
+      error.message,
+      "error"
+    );
+
     btn.disabled = false;
     btn.textContent = "Login";
+
     return;
+
   }
 
   const ok = await verifyAdmin();
 
-  if (!ok) {
+  if(!ok){
+
     btn.disabled = false;
     btn.textContent = "Login";
+
   }
+
 }
 
-async function logout() {
+// ==========================================
+// LOGOUT
+// ==========================================
+
+async function logout(){
+
   await db.auth.signOut();
+
   currentLesson = null;
-  document.getElementById("dashboard").classList.add("hidden");
-  document.getElementById("loginCard").classList.remove("hidden");
+
+  document.getElementById("dashboard")
+    .classList.add("hidden");
+
+  document.getElementById("loginCard")
+    .classList.remove("hidden");
+
   document.getElementById("password").value = "";
+
   document.getElementById("chapterSelect").innerHTML =
     '<option value="">Select chapter</option>';
+
   document.getElementById("lessonSelect").innerHTML =
     '<option value="">Select chapter first</option>';
+
 }
 
-async function loadChapters() {
-  const select = document.getElementById("chapterSelect");
-  select.innerHTML = '<option value="">Loading...</option>';
+// ==========================================
+// LOAD CHAPTERS
+// ==========================================
+
+async function loadChapters(){
+
+  const select =
+    document.getElementById("chapterSelect");
+
+  select.innerHTML =
+    '<option value="">Loading...</option>';
 
   const {data,error} = await db
     .from("chapters")
@@ -310,42 +584,73 @@ async function loadChapters() {
     .eq("is_active",true)
     .order("chapter_number");
 
-  if (error) {
-    select.innerHTML = '<option value="">Could not load chapters</option>';
-    showMessage("topicStatus","Chapter error: " + error.message,"error");
+  if(error){
+
+    select.innerHTML =
+      '<option value="">Could not load chapters</option>';
+
+    showMessage(
+      "topicStatus",
+      "Chapter error: " + error.message,
+      "error"
+    );
+
     return;
+
   }
 
   currentChapters = data || [];
-  select.innerHTML = '<option value="">Select chapter</option>';
 
-  currentChapters.forEach(chapter => {
+  select.innerHTML =
+    '<option value="">Select chapter</option>';
+
+  currentChapters.forEach(chapter=>{
+
     const option = document.createElement("option");
+
     option.value = chapter.id;
+
     option.textContent =
       chapter.chapter_number + ". " + chapter.title;
+
     select.appendChild(option);
+
   });
 
   select.onchange = loadLessons;
 
   document.getElementById("lessonSelect").innerHTML =
     '<option value="">Select chapter first</option>';
+
 }
 
-async function loadLessons() {
-  const chapterId = document.getElementById("chapterSelect").value;
-  const select = document.getElementById("lessonSelect");
+// ==========================================
+// LOAD LESSONS
+// ==========================================
+
+async function loadLessons(){
+
+  const chapterId =
+    document.getElementById("chapterSelect").value;
+
+  const select =
+    document.getElementById("lessonSelect");
 
   currentLesson = null;
+
   select.disabled = true;
 
-  if (!chapterId) {
-    select.innerHTML = '<option value="">Select chapter first</option>';
+  if(!chapterId){
+
+    select.innerHTML =
+      '<option value="">Select chapter first</option>';
+
     return;
+
   }
 
-  select.innerHTML = '<option value="">Loading topics...</option>';
+  select.innerHTML =
+    '<option value="">Loading topics...</option>';
 
   const {data,error} = await db
     .from("lessons")
@@ -354,39 +659,66 @@ async function loadLessons() {
     .eq("is_active",true)
     .order("lesson_number");
 
-  if (error) {
-    select.innerHTML = '<option value="">Could not load topics</option>';
-    showMessage("topicStatus","Topic error: " + error.message,"error");
+  if(error){
+
+    select.innerHTML =
+      '<option value="">Could not load topics</option>';
+
+    showMessage(
+      "topicStatus",
+      "Topic error: " + error.message,
+      "error"
+    );
+
     return;
+
   }
 
-  select.innerHTML = '<option value="">Select topic</option>';
+  select.innerHTML =
+    '<option value="">Select topic</option>';
 
-  (data || []).forEach(lesson => {
+  (data || []).forEach(lesson=>{
+
     const option = document.createElement("option");
+
     option.value = lesson.id;
+
     option.textContent =
       lesson.lesson_number + ". " + lesson.title;
+
     select.appendChild(option);
+
   });
 
   select.disabled = false;
 
-  select.onchange = async () => {
+  select.onchange = async ()=>{
+
     const lessonId = select.value;
+
     currentLesson = (data || []).find(
       item => String(item.id) === String(lessonId)
     ) || null;
 
     await loadTopicStatus();
+
   };
+
 }
 
-async function loadTopicStatus() {
-  if (!currentLesson) {
+// ==========================================
+// TOPIC STATUS
+// ==========================================
+
+async function loadTopicStatus(){
+
+  if(!currentLesson){
+
     document.getElementById("contentStatus").textContent =
       "Select a topic first.";
+
     return;
+
   }
 
   const lesson = currentLesson;
@@ -409,68 +741,120 @@ async function loadTopicStatus() {
 
   document.getElementById("topicStatus").textContent =
     "Selected: " + lesson.title;
+
 }
 
-function escapeAttribute(value) {
-  return String(value).replace(/[&<>"']/g, char => ({
+// ==========================================
+// SAFE HTML ATTRIBUTE
+// ==========================================
+
+function escapeAttribute(value){
+
+  return String(value).replace(/[&<>"']/g,char=>({
+
     "&":"&amp;",
     "<":"&lt;",
     ">":"&gt;",
     '"':"&quot;",
     "'":"&#39;"
+
   })[char]);
+
 }
 
-async function uploadFile(type) {
-  if (!currentLesson) {
+// ==========================================
+// EXISTING VIDEO AND NOTES UPLOAD
+// ==========================================
+
+async function uploadFile(type){
+
+  if(!currentLesson){
+
     alert("Please select a topic first.");
+
     return;
+
   }
 
   const isVideo = type === "video";
+
   const input = document.getElementById(
     isVideo ? "videoFile" : "pdfFile"
   );
+
   const button = document.getElementById(
     isVideo ? "videoBtn" : "pdfBtn"
   );
-  const messageId = isVideo ? "videoMessage" : "pdfMessage";
+
+  const messageId =
+    isVideo ? "videoMessage" : "pdfMessage";
+
   const file = input.files[0];
 
-  if (!file) {
-    showMessage(messageId,"Please select a file first.","error");
-    return;
-  }
+  if(!file){
 
-  if (file.size > 50 * 1024 * 1024) {
     showMessage(
       messageId,
-      "File is larger than the 50 MB bucket limit. Please use a smaller file.",
+      "Please select a file first.",
       "error"
     );
+
     return;
+
   }
 
-  if (isVideo && !file.type.startsWith("video/")) {
-    showMessage(messageId,"Please select a valid video file.","error");
+  if(file.size > MAX_FILE_SIZE){
+
+    showMessage(
+      messageId,
+      "File is larger than the 50 MB bucket limit.",
+      "error"
+    );
+
     return;
+
   }
 
-  if (!isVideo &&
-      file.type !== "application/pdf" &&
-      !file.name.toLowerCase().endsWith(".pdf")) {
-    showMessage(messageId,"Please select a PDF file.","error");
+  if(isVideo && !file.type.startsWith("video/")){
+
+    showMessage(
+      messageId,
+      "Please select a valid video file.",
+      "error"
+    );
+
     return;
+
+  }
+
+  if(!isVideo &&
+    file.type !== "application/pdf" &&
+    !file.name.toLowerCase().endsWith(".pdf")){
+
+    showMessage(
+      messageId,
+      "Please select a PDF file.",
+      "error"
+    );
+
+    return;
+
   }
 
   button.disabled = true;
   button.textContent = "Uploading...";
 
-  try {
-    const {data:{user},error:authError} = await db.auth.getUser();
+  try{
 
-    if (authError || !user) {
-      throw new Error("Your login session has expired. Please log in again.");
+    const {data:{user},error:authError} =
+      await db.auth.getUser();
+
+    if(authError || !user){
+
+      throw new Error(
+        "Your login session has expired. Please log in again."
+      );
+
     }
 
     const {data:profile,error:profileError} = await db
@@ -479,14 +863,19 @@ async function uploadFile(type) {
       .eq("id",user.id)
       .single();
 
-    if (profileError || !profile || profile.role !== "admin") {
-      throw new Error("Only an Admin can upload lesson content.");
+    if(profileError || !profile || profile.role !== "admin"){
+
+      throw new Error(
+        "Only an Admin can upload lesson content."
+      );
+
     }
 
     const chapterId =
       document.getElementById("chapterSelect").value;
 
     const kind = isVideo ? "video" : "notes";
+
     const fileName = safeFileName(file.name);
 
     const path =
@@ -506,7 +895,7 @@ async function uploadFile(type) {
         contentType:file.type || "application/octet-stream"
       });
 
-    if (uploadError) throw uploadError;
+    if(uploadError) throw uploadError;
 
     const {data:urlData} = db
       .storage
@@ -526,17 +915,23 @@ async function uploadFile(type) {
       .select("id")
       .single();
 
-    if (updateError) {
+    if(updateError){
+
       throw new Error(
         "File uploaded, but lesson link could not be saved: " +
         updateError.message
       );
+
     }
 
-    if (isVideo) {
+    if(isVideo){
+
       currentLesson.video_url = publicUrl;
-    } else {
+
+    }else{
+
       currentLesson.notes_url = publicUrl;
+
     }
 
     input.value = "";
@@ -549,23 +944,398 @@ async function uploadFile(type) {
 
     await loadTopicStatus();
 
-  } catch (error) {
-    showMessage(messageId,error.message || "Upload failed.","error");
-  } finally {
+  }catch(error){
+
+    showMessage(
+      messageId,
+      error.message || "Upload failed.",
+      "error"
+    );
+
+  }finally{
+
     button.disabled = false;
-    button.textContent = isVideo ? "Upload Video" : "Upload PDF Notes";
+
+    button.textContent =
+      isVideo ? "Upload Video" : "Upload PDF Notes";
+
   }
+
 }
 
-// Restore an existing admin session when the page opens
-db.auth.onAuthStateChange((event,session) => {
-  if (event === "SIGNED_OUT") {
-    document.getElementById("dashboard").classList.add("hidden");
-    document.getElementById("loginCard").classList.remove("hidden");
+// ==========================================
+// NEW ENGLISH PDF OCR SYSTEM
+// ==========================================
+
+async function extractBookPDF(){
+
+  const input =
+    document.getElementById("ocrFile");
+
+  const button =
+    document.getElementById("ocrBtn");
+
+  const resultBox =
+    document.getElementById("ocrResult");
+
+  const progress =
+    document.getElementById("ocrProgress");
+
+  const file = input.files[0];
+
+  if(!currentLesson){
+
+    showMessage(
+      "ocrMessage",
+      "Please select a topic first.",
+      "error"
+    );
+
+    return;
+
   }
+
+  if(!file){
+
+    showMessage(
+      "ocrMessage",
+      "Please select a textbook PDF.",
+      "error"
+    );
+
+    return;
+
+  }
+
+  if(
+    file.type !== "application/pdf" &&
+    !file.name.toLowerCase().endsWith(".pdf")
+  ){
+
+    showMessage(
+      "ocrMessage",
+      "Please select a valid PDF file.",
+      "error"
+    );
+
+    return;
+
+  }
+
+  if(file.size > MAX_FILE_SIZE){
+
+    showMessage(
+      "ocrMessage",
+      "PDF must be 50 MB or smaller.",
+      "error"
+    );
+
+    return;
+
+  }
+
+  button.disabled = true;
+  button.textContent = "Processing PDF...";
+
+  resultBox.value = "";
+  extractedBookText = "";
+  reviewPages = [];
+
+  progress.style.width = "0%";
+
+  document.getElementById("downloadOcrBtn").disabled = true;
+
+  document.getElementById("reviewStatus").classList.add("hidden");
+
+  let worker = null;
+
+  try{
+
+    // Verify current admin account
+
+    const {data:{user},error:authError} =
+      await db.auth.getUser();
+
+    if(authError || !user){
+
+      throw new Error("Please log in again.");
+
+    }
+
+    const {data:profile,error:profileError} = await db
+      .from("profiles")
+      .select("role")
+      .eq("id",user.id)
+      .single();
+
+    if(profileError || profile?.role !== "admin"){
+
+      throw new Error(
+        "Only Admin can extract textbook PDFs."
+      );
+
+    }
+
+    showMessage(
+      "ocrMessage",
+      "Opening PDF...",
+      ""
+    );
+
+    // Read PDF
+
+    const buffer = await file.arrayBuffer();
+
+    const pdf = await pdfjsLib.getDocument({
+      data:new Uint8Array(buffer)
+    }).promise;
+
+    if(pdf.numPages > MAX_PDF_PAGES){
+
+      throw new Error(
+        "This version supports up to 100 pages. Please split larger PDFs."
+      );
+
+    }
+
+    // Start English OCR worker
+
+    showMessage(
+      "ocrMessage",
+      "Starting English OCR engine...",
+      ""
+    );
+
+    worker = await Tesseract.createWorker("eng");
+
+    let allPages = [];
+
+    // Process pages one by one
+
+    for(
+      let pageNumber = 1;
+      pageNumber <= pdf.numPages;
+      pageNumber++
+    ){
+
+      const pagePercent =
+        Math.round((pageNumber / pdf.numPages) * 100);
+
+      progress.style.width = pagePercent + "%";
+
+      showMessage(
+        "ocrMessage",
+        "Processing page " + pageNumber +
+        " of " + pdf.numPages + "...",
+        ""
+      );
+
+      const page = await pdf.getPage(pageNumber);
+
+      // First attempt: normal selectable PDF text
+
+      const textContent = await page.getTextContent();
+
+      let pageText = textContent.items
+        .filter(item => typeof item.str === "string")
+        .map(item => item.str)
+        .join(" ")
+        .trim();
+
+      // Second attempt: OCR for scanned or image pages
+
+      if(pageText.length < 40){
+
+        const viewport = page.getViewport({
+          scale:1.5
+        });
+
+        const canvas = document.createElement("canvas");
+
+        const context = canvas.getContext("2d");
+
+        if(!context){
+
+          throw new Error(
+            "Could not create image processing canvas."
+          );
+
+        }
+
+        canvas.width = Math.ceil(viewport.width);
+
+        canvas.height = Math.ceil(viewport.height);
+
+        await page.render({
+          canvasContext:context,
+          viewport:viewport
+        }).promise;
+
+        const recognition = await worker.recognize(canvas);
+
+        pageText = recognition.data.text.trim();
+
+        canvas.width = 0;
+        canvas.height = 0;
+
+      }
+
+      // Mark pages that need manual checking
+
+      if(pageText.length < 40){
+
+        reviewPages.push(pageNumber);
+
+      }
+
+      allPages.push(
+        "========== PAGE " + pageNumber + " ==========\n" +
+        pageText
+      );
+
+      // Show partial result while processing
+
+      resultBox.value = allPages.join("\n\n");
+
+    }
+
+    // Final result
+
+    extractedBookText = allPages.join("\n\n");
+
+    resultBox.value = extractedBookText;
+
+    document.getElementById("downloadOcrBtn").disabled =
+      extractedBookText.length === 0;
+
+    if(reviewPages.length > 0){
+
+      showMessage(
+        "ocrMessage",
+        "Extraction completed. " +
+        pdf.numPages + " pages processed. " +
+        reviewPages.length +
+        " pages need manual review.",
+        "error"
+      );
+
+      showMessage(
+        "reviewStatus",
+        "Needs Review — Page numbers: " +
+        reviewPages.join(", "),
+        "error"
+      );
+
+    }else{
+
+      showMessage(
+        "ocrMessage",
+        "Success! All " + pdf.numPages +
+        " pages processed. Please review the extracted text.",
+        "success"
+      );
+
+      showMessage(
+        "reviewStatus",
+        "No pages were flagged for low text length. Manual checking is still recommended.",
+        "success"
+      );
+
+    }
+
+  }catch(error){
+
+    console.error("PDF OCR Error:",error);
+
+    showMessage(
+      "ocrMessage",
+      "Extraction failed: " +
+      (error.message || "Unknown error"),
+      "error"
+    );
+
+  }finally{
+
+    if(worker){
+
+      try{
+        await worker.terminate();
+      }catch(e){
+        console.error(e);
+      }
+
+    }
+
+    button.disabled = false;
+
+    button.textContent = "Extract PDF Text (OCR)";
+
+  }
+
+}
+
+// ==========================================
+// DOWNLOAD EXTRACTED TEXT
+// ==========================================
+
+function downloadExtractedText(){
+
+  if(!extractedBookText){
+
+    alert("No extracted text available.");
+
+    return;
+
+  }
+
+  const blob = new Blob(
+    [extractedBookText],
+    {type:"text/plain;charset=utf-8"}
+  );
+
+  const url = URL.createObjectURL(blob);
+
+  const link = document.createElement("a");
+
+  link.href = url;
+
+  link.download =
+    "Aqalverse_Extracted_Biology_Text.txt";
+
+  document.body.appendChild(link);
+
+  link.click();
+
+  link.remove();
+
+  URL.revokeObjectURL(url);
+
+}
+
+// ==========================================
+// RESTORE ADMIN SESSION
+// ==========================================
+
+db.auth.onAuthStateChange((event,session)=>{
+
+  if(event === "SIGNED_OUT"){
+
+    document.getElementById("dashboard")
+      .classList.add("hidden");
+
+    document.getElementById("loginCard")
+      .classList.remove("hidden");
+
+  }
+
 });
 
+// ==========================================
+// START
+// ==========================================
+
 verifyAdmin();
+
 </script>
 
 </body>
