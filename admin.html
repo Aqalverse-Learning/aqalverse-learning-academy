@@ -3,148 +3,570 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Aqalverse Admin Dashboard</title>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <style>
-:root{--navy:#173b6c;--green:#20a46b}
 *{box-sizing:border-box}
-body{margin:0;background:#f2f5f9;font-family:Arial;color:#26364a}
-header{background:var(--navy);color:white;padding:22px}
-main{max-width:1050px;margin:25px auto;padding:15px}
-.card{background:white;padding:22px;border-radius:12px;margin-bottom:18px;box-shadow:0 3px 14px #0000000c}
-h2{color:var(--navy);margin-top:0}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
-label{display:block;font-weight:bold;margin:12px 0 6px}
-input,select,textarea{width:100%;padding:12px;border:1px solid #ccd5df;border-radius:7px;font-size:15px}
-button{background:var(--green);color:white;border:0;border-radius:7px;padding:12px 18px;cursor:pointer;font-weight:bold;margin-top:14px}
-.secondary{background:var(--navy)}
-.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
-.tabs button{background:#e7edf5;color:var(--navy);margin:0}
-.tabs button.active{background:var(--navy);color:white}
-.panel{display:none}.panel.active{display:block}
-.note{background:#fff8df;padding:12px;border-radius:7px;font-size:13px}
-#dashboard{display:none}
-#message{font-weight:bold;margin-top:12px}
+body{
+  margin:0;
+  font-family:Arial,sans-serif;
+  background:#f3f6fb;
+  color:#203047;
+}
+header{
+  background:#173b6c;
+  color:white;
+  padding:20px;
+  text-align:center;
+}
+header h1{margin:0;font-size:24px}
+header p{margin:7px 0 0;color:#dce8f8}
+.container{
+  max-width:850px;
+  margin:25px auto;
+  padding:15px;
+}
+.card{
+  background:white;
+  padding:22px;
+  border-radius:12px;
+  margin-bottom:18px;
+  box-shadow:0 3px 14px rgba(0,0,0,.06);
+}
+h2{color:#173b6c;margin-top:0}
+label{
+  display:block;
+  font-weight:bold;
+  margin:15px 0 7px;
+}
+input,select{
+  width:100%;
+  padding:12px;
+  border:1px solid #ccd5e2;
+  border-radius:7px;
+  font-size:15px;
+  background:white;
+}
+button{
+  border:0;
+  border-radius:7px;
+  padding:12px 18px;
+  background:#20a46b;
+  color:white;
+  font-size:15px;
+  font-weight:bold;
+  cursor:pointer;
+  margin-top:15px;
+}
+button:disabled{opacity:.6;cursor:not-allowed}
+.secondary{background:#173b6c}
+.logout{background:#b83232}
+.status{
+  padding:12px;
+  border-radius:7px;
+  margin-top:15px;
+  background:#edf3fa;
+  overflow-wrap:anywhere;
+}
+.success{background:#e4f7ec;color:#17653c}
+.error{background:#fdeaea;color:#9d2424}
+.info{color:#596b80;font-size:13px;line-height:1.6}
+.hidden{display:none}
+.status-row{
+  display:flex;
+  justify-content:space-between;
+  gap:10px;
+  padding:10px 0;
+  border-bottom:1px solid #e7edf4;
+}
+.status-row:last-child{border:0}
+a{color:#1768ad;overflow-wrap:anywhere}
+footer{text-align:center;color:#758398;padding:20px;font-size:13px}
 </style>
 </head>
+
 <body>
+
 <header>
-<h1>AQALVERSE LEARNING ACADEMY</h1>
-<p>Admin Content Management System</p>
+  <h1>Aqalverse Learning Academy</h1>
+  <p>Admin Content Management Dashboard</p>
 </header>
-<main>
-<section class="card" id="loginCard">
-<h2>Admin Login</h2>
-<label>Email</label>
-<input id="email" type="email" placeholder="Admin email">
-<label>Password</label>
-<input id="password" type="password" placeholder="Password">
-<button onclick="login()">Login</button>
-<p id="loginMessage"></p>
-</section>
 
-<section id="dashboard">
-<div class="card">
-<button class="secondary" onclick="logout()" style="float:right">Logout</button>
-<h2>Welcome Admin</h2>
-<p>Manage your academy's teaching content.</p>
-<div class="grid">
-<div><label>Grade</label><select id="grade"><option value="">Select Grade</option><option>9</option><option>10</option><option>11</option><option>12</option></select></div>
-<div><label>Board</label><select id="board"><option value="">Select Board</option><option>Khyber Pakhtunkhwa</option><option>Punjab</option><option>Sindh</option><option>Balochistan</option><option>Federal Board</option><option>AJK</option></select></div>
-<div><label>Subject</label><select id="subject"><option value="">Select Subject</option><option>Biology</option><option>Chemistry</option><option>Physics</option><option>Mathematics</option><option>Computer Science</option><option>English</option><option>Urdu</option><option>Islamiat</option><option>Pakistan Studies</option></select></div>
-<div><label>Topic</label><input id="topic" placeholder="Enter exact master-list topic"></div>
-</div>
+<div class="container">
+
+  <!-- LOGIN -->
+  <section class="card" id="loginCard">
+    <h2>Admin Login</h2>
+
+    <label>Email</label>
+    <input type="email" id="email" placeholder="Admin email">
+
+    <label>Password</label>
+    <input type="password" id="password" placeholder="Password">
+
+    <button id="loginBtn" onclick="login()">Login</button>
+    <div id="loginMessage" class="status hidden"></div>
+  </section>
+
+  <!-- DASHBOARD -->
+  <section id="dashboard" class="hidden">
+
+    <div class="card">
+      <h2>Content Upload</h2>
+      <p><strong>Course:</strong> Grade 9 — KPK Board — Biology</p>
+      <p class="info">
+        Select a chapter and topic. Upload the video or PDF notes
+        for that topic. Files will be saved in your existing Supabase
+        lesson-resources storage bucket.
+      </p>
+
+      <label>Chapter</label>
+      <select id="chapterSelect">
+        <option value="">Loading chapters...</option>
+      </select>
+
+      <label>Topic</label>
+      <select id="lessonSelect" disabled>
+        <option value="">Select chapter first</option>
+      </select>
+
+      <div id="topicStatus" class="status">
+        Select a topic to see its current content status.
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Upload Video</h2>
+
+      <label>Select Video File</label>
+      <input type="file" id="videoFile" accept="video/*">
+
+      <p class="info">
+        Existing lesson-resources bucket limit: 50 MB per file.
+        Larger videos will need a storage limit change.
+      </p>
+
+      <button id="videoBtn" onclick="uploadFile('video')">
+        Upload Video
+      </button>
+
+      <div id="videoMessage" class="status hidden"></div>
+    </div>
+
+    <div class="card">
+      <h2>Upload PDF Notes</h2>
+
+      <label>Select PDF File</label>
+      <input type="file" id="pdfFile" accept=".pdf,application/pdf">
+
+      <button id="pdfBtn" onclick="uploadFile('notes')">
+        Upload PDF Notes
+      </button>
+
+      <div id="pdfMessage" class="status hidden"></div>
+    </div>
+
+    <div class="card">
+      <h2>Selected Topic Content</h2>
+      <div id="contentStatus">
+        Select a topic to view its content.
+      </div>
+      <button class="secondary" onclick="loadTopicStatus()">
+        Refresh Status
+      </button>
+    </div>
+
+    <div class="card">
+      <button class="logout" onclick="logout()">Logout</button>
+    </div>
+
+  </section>
+
 </div>
 
-<div class="card">
-<div class="tabs">
-<button class="active" onclick="tab('video',this)">Videos</button>
-<button onclick="tab('notes',this)">PDF Notes</button>
-<button onclick="tab('mcq',this)">MCQs</button>
-<button onclick="tab('short',this)">Short Questions</button>
-<button onclick="tab('assignment',this)">Assignments</button>
-</div>
-
-<div id="video" class="panel active">
-<h2>Video Upload</h2>
-<input type="file" id="videoFile" accept="video/*">
-</div>
-
-<div id="notes" class="panel">
-<h2>PDF Notes Upload</h2>
-<input type="file" id="pdfFile" accept=".pdf,application/pdf">
-<p class="note">Scanned PDFs will need OCR processing and admin review.</p>
-</div>
-
-<div id="mcq" class="panel">
-<h2>Create MCQ</h2>
-<label>Question</label><textarea id="mcqQuestion"></textarea>
-<div class="grid">
-<div><label>Option A</label><input id="optA"></div>
-<div><label>Option B</label><input id="optB"></div>
-<div><label>Option C</label><input id="optC"></div>
-<div><label>Option D</label><input id="optD"></div>
-</div>
-<label>Correct option</label>
-<select id="correct"><option>A</option><option>B</option><option>C</option><option>D</option></select>
-</div>
-
-<div id="short" class="panel">
-<h2>Short Questions</h2>
-<textarea id="shortQuestion" placeholder="Enter short question"></textarea>
-</div>
-
-<div id="assignment" class="panel">
-<h2>Assignments</h2>
-<input id="assignmentTitle" placeholder="Assignment title">
-<label>Instructions</label>
-<textarea id="assignmentText"></textarea>
-</div>
-<p class="note">Content publishing and file saving will be connected after matching the existing database tables and storage settings. Nothing is published automatically. Solved exercises are excluded.</p>
-<button onclick="checkSelection()">Check Selected Content</button>
-<p id="message"></p>
-</div>
-</section>
-</main>
+<footer>
+  Aqalverse Learning Academy — Admin Panel
+</footer>
 
 <script>
-const SUPABASE_URL="https://lmfkrykuxspddjfcwpuf.supabase.co";
-const SUPABASE_ANON_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxtZmtyeWt1eHNwZGRqZmN3cHVmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk5ODk5ODQsImV4cCI6MjEwNTU2NTk4NH0.DBtcIbljjTzEGKJqwaUU6svThuPWGipTWmb7288e9Xs";
-const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+const SUPABASE_URL = "https://lmfkrykuxspddjfcwpuf.supabase.co";
 
-async function login(){
- const msg=document.getElementById("loginMessage");
- const {data,error}=await db.auth.signInWithPassword({
-  email:document.getElementById("email").value.trim(),
-  password:document.getElementById("password").value
- });
- if(error){msg.textContent=error.message;return;}
- const {data:p,error:e}=await db.from("profiles").select("role").eq("id",data.user.id).single();
- if(e||p.role!=="admin"){
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxtZmt5cmt1eHNwZGRqZmN3cHVmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk5ODk5ODQsImV4cCI6MjEwNTU2NTk4NH0.DBtcIbljjTzEGKJqwaUU6svThuPWGipTWmb7288e9Xs";
+
+const db = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_ANON_KEY
+);
+
+// Grade 9 KPK Biology course ID
+const COURSE_ID = 1;
+
+// Existing storage bucket
+const BUCKET = "lesson-resources";
+
+let currentLesson = null;
+let currentChapters = [];
+
+function showMessage(id, message, type="") {
+  const box = document.getElementById(id);
+  box.textContent = message;
+  box.className = "status " + type;
+  box.classList.remove("hidden");
+}
+
+function safeFileName(name) {
+  return name
+    .normalize("NFKD")
+    .replace(/[^a-zA-Z0-9._-]/g, "_")
+    .replace(/_+/g, "_");
+}
+
+async function verifyAdmin() {
+  const {data:{session}} = await db.auth.getSession();
+
+  if (!session) {
+    document.getElementById("loginCard").classList.remove("hidden");
+    document.getElementById("dashboard").classList.add("hidden");
+    return false;
+  }
+
+  const {data:profile,error} = await db
+    .from("profiles")
+    .select("role")
+    .eq("id",session.user.id)
+    .single();
+
+  if (error || !profile || profile.role !== "admin") {
+    await db.auth.signOut();
+    document.getElementById("loginCard").classList.remove("hidden");
+    document.getElementById("dashboard").classList.add("hidden");
+    showMessage("loginMessage","Admin account required.","error");
+    return false;
+  }
+
+  document.getElementById("loginCard").classList.add("hidden");
+  document.getElementById("dashboard").classList.remove("hidden");
+
+  await loadChapters();
+  return true;
+}
+
+async function login() {
+  const email = document.getElementById("email").value.trim();
+  const password = document.getElementById("password").value;
+  const btn = document.getElementById("loginBtn");
+
+  if (!email || !password) {
+    showMessage("loginMessage","Please enter email and password.","error");
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = "Logging in...";
+
+  const {error} = await db.auth.signInWithPassword({
+    email,
+    password
+  });
+
+  if (error) {
+    showMessage("loginMessage",error.message,"error");
+    btn.disabled = false;
+    btn.textContent = "Login";
+    return;
+  }
+
+  const ok = await verifyAdmin();
+
+  if (!ok) {
+    btn.disabled = false;
+    btn.textContent = "Login";
+  }
+}
+
+async function logout() {
   await db.auth.signOut();
-  msg.textContent="Access denied. Admin account only.";
-  return;
- }
- document.getElementById("loginCard").style.display="none";
- document.getElementById("dashboard").style.display="block";
+  currentLesson = null;
+  document.getElementById("dashboard").classList.add("hidden");
+  document.getElementById("loginCard").classList.remove("hidden");
+  document.getElementById("password").value = "";
+  document.getElementById("chapterSelect").innerHTML =
+    '<option value="">Select chapter</option>';
+  document.getElementById("lessonSelect").innerHTML =
+    '<option value="">Select chapter first</option>';
 }
-async function logout(){await db.auth.signOut();location.reload();}
-function tab(id,btn){
- document.querySelectorAll(".panel").forEach(x=>x.classList.remove("active"));
- document.querySelectorAll(".tabs button").forEach(x=>x.classList.remove("active"));
- document.getElementById(id).classList.add("active");
- btn.classList.add("active");
+
+async function loadChapters() {
+  const select = document.getElementById("chapterSelect");
+  select.innerHTML = '<option value="">Loading...</option>';
+
+  const {data,error} = await db
+    .from("chapters")
+    .select("id,chapter_number,title")
+    .eq("course_id",COURSE_ID)
+    .eq("is_active",true)
+    .order("chapter_number");
+
+  if (error) {
+    select.innerHTML = '<option value="">Could not load chapters</option>';
+    showMessage("topicStatus","Chapter error: " + error.message,"error");
+    return;
+  }
+
+  currentChapters = data || [];
+  select.innerHTML = '<option value="">Select chapter</option>';
+
+  currentChapters.forEach(chapter => {
+    const option = document.createElement("option");
+    option.value = chapter.id;
+    option.textContent =
+      chapter.chapter_number + ". " + chapter.title;
+    select.appendChild(option);
+  });
+
+  select.onchange = loadLessons;
+
+  document.getElementById("lessonSelect").innerHTML =
+    '<option value="">Select chapter first</option>';
 }
-function checkSelection(){
- const g=document.getElementById("grade").value;
- const b=document.getElementById("board").value;
- const s=document.getElementById("subject").value;
- const t=document.getElementById("topic").value.trim();
- const m=document.getElementById("message");
- if(!g||!b||!s||!t){m.textContent="Please select grade, board, subject and topic.";return;}
- m.textContent="Selection complete: "+s+" | Grade "+g+" | "+b+" | "+t+". Upload connection is the next step.";
+
+async function loadLessons() {
+  const chapterId = document.getElementById("chapterSelect").value;
+  const select = document.getElementById("lessonSelect");
+
+  currentLesson = null;
+  select.disabled = true;
+
+  if (!chapterId) {
+    select.innerHTML = '<option value="">Select chapter first</option>';
+    return;
+  }
+
+  select.innerHTML = '<option value="">Loading topics...</option>';
+
+  const {data,error} = await db
+    .from("lessons")
+    .select("id,title,lesson_number,video_url,notes_url,is_active")
+    .eq("chapter_id",chapterId)
+    .eq("is_active",true)
+    .order("lesson_number");
+
+  if (error) {
+    select.innerHTML = '<option value="">Could not load topics</option>';
+    showMessage("topicStatus","Topic error: " + error.message,"error");
+    return;
+  }
+
+  select.innerHTML = '<option value="">Select topic</option>';
+
+  (data || []).forEach(lesson => {
+    const option = document.createElement("option");
+    option.value = lesson.id;
+    option.textContent =
+      lesson.lesson_number + ". " + lesson.title;
+    select.appendChild(option);
+  });
+
+  select.disabled = false;
+
+  select.onchange = async () => {
+    const lessonId = select.value;
+    currentLesson = (data || []).find(
+      item => String(item.id) === String(lessonId)
+    ) || null;
+
+    await loadTopicStatus();
+  };
 }
+
+async function loadTopicStatus() {
+  if (!currentLesson) {
+    document.getElementById("contentStatus").textContent =
+      "Select a topic first.";
+    return;
+  }
+
+  const lesson = currentLesson;
+
+  const video = lesson.video_url
+    ? '<a href="' + escapeAttribute(lesson.video_url) +
+      '" target="_blank" rel="noopener">Open uploaded video</a>'
+    : "Missing";
+
+  const notes = lesson.notes_url
+    ? '<a href="' + escapeAttribute(lesson.notes_url) +
+      '" target="_blank" rel="noopener">Open uploaded notes</a>'
+    : "Missing";
+
+  document.getElementById("contentStatus").innerHTML =
+    '<div class="status-row"><strong>Video</strong><span>' +
+    video + '</span></div>' +
+    '<div class="status-row"><strong>PDF Notes</strong><span>' +
+    notes + '</span></div>';
+
+  document.getElementById("topicStatus").textContent =
+    "Selected: " + lesson.title;
+}
+
+function escapeAttribute(value) {
+  return String(value).replace(/[&<>"']/g, char => ({
+    "&":"&amp;",
+    "<":"&lt;",
+    ">":"&gt;",
+    '"':"&quot;",
+    "'":"&#39;"
+  })[char]);
+}
+
+async function uploadFile(type) {
+  if (!currentLesson) {
+    alert("Please select a topic first.");
+    return;
+  }
+
+  const isVideo = type === "video";
+  const input = document.getElementById(
+    isVideo ? "videoFile" : "pdfFile"
+  );
+  const button = document.getElementById(
+    isVideo ? "videoBtn" : "pdfBtn"
+  );
+  const messageId = isVideo ? "videoMessage" : "pdfMessage";
+  const file = input.files[0];
+
+  if (!file) {
+    showMessage(messageId,"Please select a file first.","error");
+    return;
+  }
+
+  if (file.size > 50 * 1024 * 1024) {
+    showMessage(
+      messageId,
+      "File is larger than the 50 MB bucket limit. Please use a smaller file.",
+      "error"
+    );
+    return;
+  }
+
+  if (isVideo && !file.type.startsWith("video/")) {
+    showMessage(messageId,"Please select a valid video file.","error");
+    return;
+  }
+
+  if (!isVideo &&
+      file.type !== "application/pdf" &&
+      !file.name.toLowerCase().endsWith(".pdf")) {
+    showMessage(messageId,"Please select a PDF file.","error");
+    return;
+  }
+
+  button.disabled = true;
+  button.textContent = "Uploading...";
+
+  try {
+    const {data:{user},error:authError} = await db.auth.getUser();
+
+    if (authError || !user) {
+      throw new Error("Your login session has expired. Please log in again.");
+    }
+
+    const {data:profile,error:profileError} = await db
+      .from("profiles")
+      .select("role")
+      .eq("id",user.id)
+      .single();
+
+    if (profileError || !profile || profile.role !== "admin") {
+      throw new Error("Only an Admin can upload lesson content.");
+    }
+
+    const chapterId =
+      document.getElementById("chapterSelect").value;
+
+    const kind = isVideo ? "video" : "notes";
+    const fileName = safeFileName(file.name);
+
+    const path =
+      "grade9-kpk-biology/" +
+      chapterId + "/" +
+      currentLesson.id + "-" +
+      Date.now() + "-" +
+      kind + "-" +
+      fileName;
+
+    const {error:uploadError} = await db
+      .storage
+      .from(BUCKET)
+      .upload(path,file,{
+        cacheControl:"3600",
+        upsert:false,
+        contentType:file.type || "application/octet-stream"
+      });
+
+    if (uploadError) throw uploadError;
+
+    const {data:urlData} = db
+      .storage
+      .from(BUCKET)
+      .getPublicUrl(path);
+
+    const publicUrl = urlData.publicUrl;
+
+    const updateData = isVideo
+      ? {video_url:publicUrl}
+      : {notes_url:publicUrl};
+
+    const {error:updateError} = await db
+      .from("lessons")
+      .update(updateData)
+      .eq("id",currentLesson.id)
+      .select("id")
+      .single();
+
+    if (updateError) {
+      throw new Error(
+        "File uploaded, but lesson link could not be saved: " +
+        updateError.message
+      );
+    }
+
+    if (isVideo) {
+      currentLesson.video_url = publicUrl;
+    } else {
+      currentLesson.notes_url = publicUrl;
+    }
+
+    input.value = "";
+
+    showMessage(
+      messageId,
+      "Upload successful! The file link has been saved to this topic.",
+      "success"
+    );
+
+    await loadTopicStatus();
+
+  } catch (error) {
+    showMessage(messageId,error.message || "Upload failed.","error");
+  } finally {
+    button.disabled = false;
+    button.textContent = isVideo ? "Upload Video" : "Upload PDF Notes";
+  }
+}
+
+// Restore an existing admin session when the page opens
+db.auth.onAuthStateChange((event,session) => {
+  if (event === "SIGNED_OUT") {
+    document.getElementById("dashboard").classList.add("hidden");
+    document.getElementById("loginCard").classList.remove("hidden");
+  }
+});
+
+verifyAdmin();
 </script>
+
 </body>
 </html>
