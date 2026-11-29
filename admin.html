@@ -187,6 +187,29 @@ footer{
 
   <section id="dashboard" class="hidden">
 
+
+    <!-- AQALVERSE VIDEO BRANDING SETTINGS -->
+    <div class="card">
+      <h2>Video Branding Settings</h2>
+      <p class="info">
+        Upload the academy logo and intro clip once. The saved files will be
+        available to the video-branding processor. Uploading them here does not
+        yet merge them into lesson videos.
+      </p>
+
+      <label for="brandingLogo">Academy Logo (PNG, JPG, WebP — max 5 MB)</label>
+      <input type="file" id="brandingLogo" accept="image/png,image/jpeg,image/webp">
+      <button id="brandingLogoBtn" onclick="uploadBrandingFile('logo')">Upload Logo</button>
+      <div id="logoMessage" class="status hidden"></div>
+      <div id="logoPreview"></div>
+
+      <label for="brandingIntro">Intro Clip (MP4 or WebM — max 50 MB)</label>
+      <input type="file" id="brandingIntro" accept="video/mp4,video/webm">
+      <button id="brandingIntroBtn" onclick="uploadBrandingFile('intro')">Upload Intro Clip</button>
+      <div id="introMessage" class="status hidden"></div>
+      <div id="introPreview"></div>
+    </div>
+
     <!-- EXISTING CONTENT UPLOAD -->
 
     <div class="card">
@@ -473,6 +496,7 @@ async function verifyAdmin(){
     .classList.remove("hidden");
 
   await loadChapters();
+  await loadBrandingSettings();
 
   return true;
 
@@ -1310,6 +1334,175 @@ function downloadExtractedText(){
 
   URL.revokeObjectURL(url);
 
+}
+
+
+// ==========================================
+// VIDEO BRANDING SETTINGS
+// ==========================================
+
+async function uploadBrandingFile(kind) {
+  const isLogo = kind === "logo";
+  const input = document.getElementById(
+    isLogo ? "brandingLogo" : "brandingIntro"
+  );
+  const button = document.getElementById(
+    isLogo ? "brandingLogoBtn" : "brandingIntroBtn"
+  );
+  const messageId = isLogo ? "logoMessage" : "introMessage";
+  const file = input.files && input.files[0];
+
+  if (!file) {
+    showMessage(messageId, "Please select a file first.", "error");
+    return;
+  }
+
+  const allowedTypes = isLogo
+    ? ["image/png", "image/jpeg", "image/webp"]
+    : ["video/mp4", "video/webm"];
+
+  if (!allowedTypes.includes(file.type)) {
+    showMessage(messageId, "Unsupported file format. Please choose an allowed file type.", "error");
+    return;
+  }
+
+  const maxSize = isLogo ? 5 * 1024 * 1024 : MAX_FILE_SIZE;
+  if (file.size > maxSize) {
+    showMessage(
+      messageId,
+      isLogo ? "Logo must be 5 MB or smaller." : "Intro clip must be 50 MB or smaller.",
+      "error"
+    );
+    return;
+  }
+
+  button.disabled = true;
+  button.textContent = "Uploading...";
+
+  let uploadedPath = null;
+
+  try {
+    const { data: { user }, error: authError } = await db.auth.getUser();
+    if (authError || !user) {
+      throw new Error("Your login session has expired. Please log in again.");
+    }
+
+    const { data: profile, error: profileError } = await db
+      .from("profiles")
+      .select("role")
+      .eq("id", user.id)
+      .single();
+
+    if (profileError || !profile || profile.role !== "admin") {
+      throw new Error("Only an Admin can change video branding.");
+    }
+
+    const extension = file.name.split(".").pop().toLowerCase();
+    const path = "academy-branding/" + kind + "-" + Date.now() + "." + extension;
+
+    showMessage(messageId, "Uploading file...", "");
+
+    const { error: uploadError } = await db.storage
+      .from(BUCKET)
+      .upload(path, file, {
+        cacheControl: "3600",
+        upsert: false,
+        contentType: file.type
+      });
+
+    if (uploadError) throw uploadError;
+    uploadedPath = path;
+
+    const { data: existing, error: readError } = await db
+      .from("academy_video_branding")
+      .select("logo_path,intro_path")
+      .eq("id", 1)
+      .maybeSingle();
+
+    if (readError) throw readError;
+
+    const settings = {
+      id: 1,
+      logo_path: isLogo ? path : (existing?.logo_path || null),
+      intro_path: isLogo ? (existing?.intro_path || null) : path,
+      updated_by: user.id,
+      updated_at: new Date().toISOString()
+    };
+
+    const { error: saveError } = await db
+      .from("academy_video_branding")
+      .upsert(settings, { onConflict: "id" });
+
+    if (saveError) throw saveError;
+
+    input.value = "";
+    showMessage(messageId, "Upload successful! The branding file and its setting have been saved.", "success");
+    await loadBrandingSettings();
+
+  } catch (error) {
+    // If the settings row could not be saved, leave the uploaded file in storage
+    // so no existing branding asset is accidentally deleted.
+    showMessage(messageId, error.message || "Branding upload failed.", "error");
+  } finally {
+    button.disabled = false;
+    button.textContent = isLogo ? "Upload Logo" : "Upload Intro Clip";
+  }
+}
+
+async function loadBrandingSettings() {
+  const { data, error } = await db
+    .from("academy_video_branding")
+    .select("logo_path,intro_path,branding_enabled")
+    .eq("id", 1)
+    .maybeSingle();
+
+  if (error) {
+    showMessage("logoMessage", "Could not load branding settings: " + error.message, "error");
+    return;
+  }
+
+  const logoPreview = document.getElementById("logoPreview");
+  const introPreview = document.getElementById("introPreview");
+
+  logoPreview.replaceChildren();
+  introPreview.replaceChildren();
+
+  if (data?.logo_path) {
+    const { data: urlData } = db.storage.from(BUCKET).getPublicUrl(data.logo_path);
+    const label = document.createElement("p");
+    label.className = "info";
+    label.textContent = "Current saved logo:";
+    const image = document.createElement("img");
+    image.src = urlData.publicUrl;
+    image.alt = "Current Aqalverse logo";
+    image.style.maxWidth = "180px";
+    image.style.maxHeight = "100px";
+    image.style.objectFit = "contain";
+    logoPreview.append(label, image);
+  } else {
+    logoPreview.textContent = "No logo uploaded yet.";
+  }
+
+  if (data?.intro_path) {
+    const { data: urlData } = db.storage.from(BUCKET).getPublicUrl(data.intro_path);
+    const label = document.createElement("p");
+    label.className = "info";
+    label.textContent = "Current saved intro clip:";
+    const video = document.createElement("video");
+    video.controls = true;
+    video.preload = "metadata";
+    video.style.width = "100%";
+    video.style.maxWidth = "400px";
+    const videoSource = document.createElement("source");
+    videoSource.src = urlData.publicUrl;
+    videoSource.type = data.intro_path.toLowerCase().endsWith(".webm")
+      ? "video/webm"
+      : "video/mp4";
+    video.appendChild(videoSource);
+    introPreview.append(label, video);
+  } else {
+    introPreview.textContent = "No intro clip uploaded yet.";
+  }
 }
 
 // ==========================================
