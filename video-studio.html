@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aqalverse Video Studio</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6fb;color:#203047;font:15px Arial,sans-serif}
+header{background:#173b6c;color:#fff;text-align:center;padding:22px}header h1{margin:0}header p{margin:8px 0 0;color:#dce8f8}
+main{max-width:900px;margin:24px auto;padding:0 14px}.card{background:#fff;border-radius:12px;padding:22px;margin:16px 0;box-shadow:0 3px 14px #0000000d}
+h2{color:#173b6c;margin:0 0 12px}label{display:block;font-weight:bold;margin:15px 0 7px}
+input,select{width:100%;padding:11px;border:1px solid #ccd5e2;border-radius:7px;background:#fff;font-size:15px}
+button{border:0;border-radius:7px;background:#20a46b;color:#fff;padding:12px 18px;font-weight:bold;font-size:15px;cursor:pointer;margin:12px 8px 0 0}
+button:disabled{opacity:.55;cursor:not-allowed}.blue{background:#173b6c}.red{background:#b83232}
+.note{font-size:13px;color:#596b80;line-height:1.55}.status{padding:12px;border-radius:7px;background:#edf3fa;margin-top:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.good{background:#e4f7ec;color:#17653c}.bad{background:#fdeaea;color:#9d2424}.hidden{display:none}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.progress{height:12px;background:#e5ebf3;border-radius:20px;overflow:hidden;margin-top:12px}.bar{height:100%;width:0;background:#20a46b}
+small{color:#596b80}@media(max-width:650px){.grid{grid-template-columns:1fr}.card{padding:16px}}
+</style>
+</head>
+<body>
+<header><h1>Aqalverse Learning Academy</h1><p>Admin Video Studio — Intro + Two Full-Video Logos</p></header>
+<main>
+<section class="card" id="loginCard">
+<h2>Admin Login</h2>
+<label>Email</label><input id="email" type="email" autocomplete="username">
+<label>Password</label><input id="password" type="password" autocomplete="current-password">
+<button id="loginBtn">Login</button><div id="loginMsg" class="status hidden"></div>
+</section>
+<section id="studio" class="hidden">
+<div class="card">
+<h2>1. Select Lesson</h2>
+<p class="note">This studio currently uses the existing Grade 9 — KPK Board — Biology course (Course ID 1). Choose a chapter and lesson before generating a video.</p>
+<label>Chapter</label><select id="chapter"><option value="">Loading chapters...</option></select>
+<label>Lesson / Topic</label><select id="lesson" disabled><option value="">Select chapter first</option></select>
+<div id="lessonMsg" class="status">Select a lesson to see its current video link.</div>
+</div>
+<div class="card">
+<h2>2. Save Your Branding Assets</h2>
+<p class="note">Upload your intro clip and both logo images once. The saved assets can be reused for later lessons. PNG images with transparent backgrounds are recommended for logos.</p>
+<div class="grid">
+<div><label>Intro video (MP4 recommended)</label><input id="introFile" type="file" accept="video/*"></div>
+<div><label>Logo 1 image</label><input id="logo1File" type="file" accept="image/png,image/jpeg,image/webp"></div>
+<div><label>Logo 2 image</label><input id="logo2File" type="file" accept="image/png,image/jpeg,image/webp"></div>
+<div><label>Branding status</label><select id="brandingEnabled"><option value="true">Enabled</option><option value="false">Disabled</option></select></div>
+</div>
+<div class="grid">
+<div><label>Logo 1 position</label><select id="pos1"><option value="top-right">Top right</option><option value="top-left">Top left</option><option value="bottom-right">Bottom right</option><option value="bottom-left">Bottom left</option></select></div>
+<div><label>Logo 2 position</label><select id="pos2"><option value="bottom-left">Bottom left</option><option value="top-left">Top left</option><option value="top-right">Top right</option><option value="bottom-right">Bottom right</option></select></div>
+</div>
+<button id="saveBranding" class="blue">Save Branding Settings</button>
+<div id="brandingMsg" class="status">Branding settings have not been loaded yet.</div>
+</div>
+<div class="card">
+<h2>3. Generate Branded Lesson Video</h2>
+<p class="note">The system joins the intro first and then the selected lesson. Both saved logos are overlaid for the complete combined video. For reliable audio joining, use an intro and lesson video that both contain an audio track. Processing happens in this browser; keep this tab open until upload completes.</p>
+<label>Lesson video file</label><input id="lessonVideo" type="file" accept="video/*">
+<label>Output video name</label><input id="outputName" value="aqalverse-lesson.mp4">
+<button id="generateBtn">Generate & Upload Branded MP4</button>
+<div class="progress"><div id="progressBar" class="bar"></div></div>
+<div id="processMsg" class="status">Ready when a lesson and video file are selected.</div>
+</div>
+<div class="card">
+<button id="logoutBtn" class="red">Logout</button>
+</div>
+</section>
+</main>
+<script type="module">
+import { FFmpeg } from "https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js";
+import { fetchFile, toBlobURL } from "https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.2/dist/esm/index.js";
+
+const SUPABASE_URL="https://lmfkrykuxspddjfcwpuf.supabase.co";
+const SUPABASE_ANON_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxtZmtyeWt1eHNwZGRqZmN3cHVmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk5ODk5ODQsImV4cCI6MjEwNTU2NTk4NH0.DBtcIbljjTzEGKJqwaUU6svThuPWGipTWmb7288e9Xs";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+const COURSE_ID=1, BUCKET="lesson-resources", LIMIT=50*1024*1024;
+let currentLesson=null, branding=null, ffmpeg=null;
+
+const $=id=>document.getElementById(id);
+function msg(id,text,type=""){const e=$(id);e.textContent=text;e.className="status "+type;}
+function safeName(s){return s.normalize("NFKD").replace(/[^a-zA-Z0-9._-]/g,"_").replace(/_+/g,"_");}
+function positionXY(p){return ({ "top-right":"W-w-24:24","top-left":"24:24","bottom-right":"W-w-24:H-h-24","bottom-left":"24:H-h-24"})[p];}
+async function requireAdmin(){
+ const {data:{user},error}=await db.auth.getUser();
+ if(error||!user)throw new Error("Please log in again.");
+ const {data:profile,error:pe}=await db.from("profiles").select("role").eq("id",user.id).single();
+ if(pe||profile?.role!=="admin")throw new Error("Only an Admin account can use Video Studio.");
+ return user;
+}
+async function showStudio(){
+ try{await requireAdmin();$("loginCard").classList.add("hidden");$("studio").classList.remove("hidden");await loadChapters();await loadBranding();}
+ catch(e){$("studio").classList.add("hidden");$("loginCard").classList.remove("hidden");msg("loginMsg",e.message,"bad");}
+}
+async function login(){
+ $("loginBtn").disabled=true;
+ try{const {error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error)throw error;await showStudio();}
+ catch(e){msg("loginMsg",e.message,"bad");}
+ finally{$("loginBtn").disabled=false;}
+}
+$("loginBtn").addEventListener("click",login);
+$("password").addEventListener("keydown",e=>{if(e.key==="Enter")login();});
+$("logoutBtn").addEventListener("click",async()=>{await db.auth.signOut();currentLesson=null;$("studio").classList.add("hidden");$("loginCard").classList.remove("hidden");});
+async function loadChapters(){
+ const {data,error}=await db.from("chapters").select("id,chapter_number,title").eq("course_id",COURSE_ID).eq("is_active",true).order("chapter_number");
+ if(error)throw error;
+ $("chapter").innerHTML='<option value="">Select chapter</option>';
+ (data||[]).forEach(c=>{const o=document.createElement("option");o.value=c.id;o.textContent=`${c.chapter_number}. ${c.title}`;$("chapter").append(o);});
+}
+$("chapter").addEventListener("change",loadLessons);
+async function loadLessons(){
+ currentLesson=null;$("lesson").disabled=true;$("lesson").innerHTML='<option value="">Loading...</option>';
+ if(!$("chapter").value){$("lesson").innerHTML='<option value="">Select chapter first</option>';return;}
+ const {data,error}=await db.from("lessons").select("id,title,lesson_number,video_url").eq("chapter_id",$("chapter").value).eq("is_active",true).order("lesson_number");
+ if(error){msg("lessonMsg",error.message,"bad");return;}
+ $("lesson").innerHTML='<option value="">Select lesson</option>';
+ (data||[]).forEach(l=>{const o=document.createElement("option");o.value=l.id;o.textContent=`${l.lesson_number}. ${l.title}`;$("lesson").append(o);});
+ $("lesson").disabled=false;
+ $("lesson").onchange=()=>{currentLesson=(data||[]).find(x=>String(x.id)===$("lesson").value)||null;msg("lessonMsg",currentLesson?`Selected: ${currentLesson.title}\nCurrent video: ${currentLesson.video_url||"Not uploaded"}`:"Select a lesson.");};
+}
+async function uploadAsset(file,kind){
+ if(!file)return null;
+ if(file.size>LIMIT)throw new Error(`${kind} exceeds the existing 50 MB storage limit.`);
+ const path=`video-branding/${kind}-${Date.now()}-${safeName(file.name)}`;
+ const {error}=await db.storage.from(BUCKET).upload(path,file,{upsert:false,contentType:file.type||"application/octet-stream"});
+ if(error)throw error;
+ return path;
+}
+async function loadBranding(){
+ const {data,error}=await db.from("academy_video_branding").select("*").eq("id",1).maybeSingle();
+ if(error){msg("brandingMsg","Could not read branding settings. Check that the SQL upgrade has been run: "+error.message,"bad");return;}
+ branding=data||null;
+ if(branding){
+  $("pos1").value=branding.logo1_position||"top-right";$("pos2").value=branding.logo2_position||"bottom-left";
+  $("brandingEnabled").value=String(branding.branding_enabled!==false);
+  msg("brandingMsg",`Saved branding loaded.\nIntro: ${branding.intro_path?"Saved":"Missing"}\nLogo 1: ${branding.logo_path?"Saved":"Missing"}\nLogo 2: ${branding.logo2_path?"Saved":"Missing"}`,"good");
+ }else msg("brandingMsg","No saved branding yet. Choose all three files and save settings.");
+}
+$("saveBranding").addEventListener("click",async()=>{
+ const b=$("saveBranding");b.disabled=true;
+ try{
+  const user=await requireAdmin();
+  const intro_path=await uploadAsset($("introFile").files[0],"intro")||(branding?.intro_path||null);
+  const logo_path=await uploadAsset($("logo1File").files[0],"logo1")||(branding?.logo_path||null);
+  const logo2_path=await uploadAsset($("logo2File").files[0],"logo2")||(branding?.logo2_path||null);
+  if(!intro_path||!logo_path||!logo2_path)throw new Error("Please provide an intro video and both logos before saving.");
+  const row={id:1,intro_path,logo_path,logo2_path,logo1_position:$("pos1").value,logo2_position:$("pos2").value,branding_enabled:$("brandingEnabled").value==="true",updated_by:user.id,updated_at:new Date().toISOString()};
+  const {error}=await db.from("academy_video_branding").upsert(row,{onConflict:"id"});
+  if(error)throw error;
+  branding=row;msg("brandingMsg","Branding settings saved successfully. The intro and logos can now be reused.","good");
+ }catch(e){msg("brandingMsg",e.message,"bad");}
+ finally{b.disabled=false;}
+});
+async function getAsset(path){
+ const {data,error}=await db.storage.from(BUCKET).download(path);
+ if(error)throw error;
+ return new Uint8Array(await data.arrayBuffer());
+}
+async function getFFmpeg(){
+ if(ffmpeg)return ffmpeg;
+ ffmpeg=new FFmpeg();
+ ffmpeg.on("log",({message})=>{if(message)console.log("[FFmpeg]",message);});
+ ffmpeg.on("progress",({progress})=>{$("progressBar").style.width=Math.max(0,Math.min(100,Math.round(progress*100)))+"%";});
+ msg("processMsg","Loading video engine (first use may take a few minutes)...");
+ const base="https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd";
+ await ffmpeg.load({coreURL:await toBlobURL(base+"/ffmpeg-core.js","text/javascript"),wasmURL:await toBlobURL(base+"/ffmpeg-core.wasm","application/wasm")});
+ return ffmpeg;
+}
+$("generateBtn").addEventListener("click",async()=>{
+ const btn=$("generateBtn");btn.disabled=true;$("progressBar").style.width="0%";
+ try{
+  const user=await requireAdmin();
+  if(!currentLesson)throw new Error("Please select a lesson first.");
+  if(!branding?.intro_path||!branding?.logo_path||!branding?.logo2_path)throw new Error("Save the intro and both logos in Branding Settings first.");
+  if(!branding.branding_enabled)throw new Error("Branding is disabled. Enable it in Branding Settings.");
+  const lessonFile=$("lessonVideo").files[0];if(!lessonFile)throw new Error("Choose the lesson video file.");
+  if(lessonFile.size>LIMIT)throw new Error("Lesson video exceeds the existing 50 MB bucket upload limit.");
+  const introBytes=await getAsset(branding.intro_path),logo1Bytes=await getAsset(branding.logo_path),logo2Bytes=await getAsset(branding.logo2_path);
+  const engine=await getFFmpeg();
+  msg("processMsg","Preparing video files...");
+  await engine.writeFile("intro.mp4",introBytes);
+  await engine.writeFile("lesson.mp4",await fetchFile(lessonFile));
+  await engine.writeFile("logo1.png",logo1Bytes);
+  await engine.writeFile("logo2.png",logo2Bytes);
+  const p1=positionXY(branding.logo1_position||"top-right"),p2=positionXY(branding.logo2_position||"bottom-left");
+  const filter=`[0:v]scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1[v0];[1:v]scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1[v1];[0:a]aresample=48000,aformat=channel_layouts=stereo[a0];[1:a]aresample=48000,aformat=channel_layouts=stereo[a1];[v0][a0][v1][a1]concat=n=2:v=1:a=1[basev][basea];[2:v]scale=160:-1[lg1];[3:v]scale=160:-1[lg2];[basev][lg1]overlay=x=${p1.split(":")[0]}:y=${p1.split(":")[1]}:eof_action=repeat[tmp];[tmp][lg2]overlay=x=${p2.split(":")[0]}:y=${p2.split(":")[1]}:eof_action=repeat[vout]`;
+  msg("processMsg","Generating combined video. Keep this browser tab open...");
+  const result=await engine.exec(["-i","intro.mp4","-i","lesson.mp4","-loop","1","-i","logo1.png","-loop","1","-i","logo2.png","-filter_complex",filter,"-map","[vout]","-map","[basea]","-c:v","libx264","-preset","ultrafast","-crf","28","-c:a","aac","-b:a","128k","-pix_fmt","yuv420p","-movflags","+faststart","-shortest","output.mp4"]);
+  if(result!==0)throw new Error("Video processing failed. Confirm both intro and lesson have audio tracks and use supported video/image formats.");
+  const output=await engine.readFile("output.mp4");
+  const outBlob=new Blob([output.buffer],{type:"video/mp4"});
+  if(outBlob.size>LIMIT)throw new Error(`The generated MP4 is ${(outBlob.size/1024/1024).toFixed(1)} MB, above the existing 50 MB bucket limit. Reduce source video size/length and try again.`);
+  const outName=safeName($("outputName").value||"aqalverse-lesson.mp4").replace(/\.mp4$/i,"")+".mp4";
+  const path=`grade9-kpk-biology/${$("chapter").value}/${currentLesson.id}-${Date.now()}-branded-${outName}`;
+  msg("processMsg","Uploading final MP4 and updating lesson...");
+  const {error:upErr}=await db.storage.from(BUCKET).upload(path,outBlob,{upsert:false,contentType:"video/mp4"});
+  if(upErr)throw upErr;
+  const {data:urlData}=db.storage.from(BUCKET).getPublicUrl(path);
+  const {error:updateErr}=await db.from("lessons").update({video_url:urlData.publicUrl}).eq("id",currentLesson.id).select("id").single();
+  if(updateErr)throw new Error("Video uploaded, but lesson link could not be updated: "+updateErr.message);
+  currentLesson.video_url=urlData.publicUrl;
+  msg("processMsg",`Success! Branded video uploaded and linked to "${currentLesson.title}".\nFile size: ${(outBlob.size/1024/1024).toFixed(1)} MB\n${urlData.publicUrl}`,"good");
+  $("lessonVideo").value="";$("progressBar").style.width="100%";
+  $("lesson").dispatchEvent(new Event("change"));
+ }catch(e){console.error(e);msg("processMsg",e.message||"Video generation failed.","bad");}
+ finally{btn.disabled=false;}
+});
+db.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT"){$("studio").classList.add("hidden");$("loginCard").classList.remove("hidden");}});
+showStudio();
+</script>
+</body>
+</html>
